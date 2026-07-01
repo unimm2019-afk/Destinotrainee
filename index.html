@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Visual · Acompanhamento de Trainees</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  :root {
+    --ink-navy: #1a2540;
+    --ink-navy-soft: #2c3a5f;
+    --paper: #f7f5f0;
+    --paper-raised: #ffffff;
+    --teal: #0f8b8d;
+    --teal-dark: #0b6c6e;
+    --amber: #e8a33d;
+    --amber-soft: #fbead0;
+    --success: #3e8e5a;
+    --success-soft: #e3f3e8;
+    --danger: #c0453f;
+    --danger-soft: #fbe7e6;
+    --teal-soft: #dcf0f0;
+    --slate: #64748b;
+    --slate-light: #94a3b8;
+    --border: #e4e0d6;
+    --shadow-sm: 0 1px 2px rgba(26,37,64,.06);
+    --shadow-md: 0 10px 28px rgba(26,37,64,.09);
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink-navy); font-family: var(--font-body); }
+
+  /* ---------- Header ---------- */
+  .hero {
+    background: linear-gradient(135deg, var(--ink-navy) 0%, #223258 100%);
+    color: #fff;
+    padding: 40px 32px 32px;
+  }
+  .hero-inner { max-width: 1280px; margin: 0 auto; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px; }
+  .hero-title { display: flex; align-items: center; gap: 14px; }
+  .hero-mark {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--teal), var(--teal-dark));
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+  }
+  .hero-title h1 { font-family: var(--font-display); font-size: 26px; margin: 0; letter-spacing: -.01em; }
+  .hero-title p { margin: 4px 0 0; font-size: 13px; color: #b9c1d6; }
+  .hero-updated { font-size: 12px; color: #b9c1d6; font-family: var(--font-mono); text-align: right; }
+  .hero-updated strong { display: block; color: #fff; font-size: 13.5px; font-family: var(--font-body); }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 32px 64px; }
+
+  /* ---------- KPIs ---------- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -46px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--paper-raised); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; box-shadow: var(--shadow-md); display: flex; align-items: center; gap: 14px;
+  }
+  .kpi-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .kpi-icon--a { background: #e5eaf6; color: var(--ink-navy); }
+  .kpi-icon--b { background: var(--teal-soft); color: var(--teal-dark); }
+  .kpi-icon--c { background: var(--amber-soft); color: var(--amber); }
+  .kpi-icon--d { background: var(--danger-soft); color: var(--danger); }
+  .kpi-value { font-family: var(--font-display); font-size: 25px; font-weight: 700; line-height: 1; display: block; }
+  .kpi-label { font-size: 11.5px; color: var(--slate); margin-top: 4px; display: block; }
+
+  /* ---------- Charts ---------- */
+  .charts-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 28px; }
+  .panel { background: var(--paper-raised); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-sm); }
+  .panel h3 { font-family: var(--font-display); font-size: 14.5px; margin: 0 0 14px; color: var(--ink-navy-soft); display: flex; align-items: center; gap: 8px; }
+  .chart-wrap { height: 230px; position: relative; }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .search-box { display: flex; align-items: center; gap: 8px; background: var(--paper-raised); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 240px; color: var(--slate); }
+  .search-box input { border: none; outline: none; background: transparent; font-size: 13.5px; width: 100%; color: var(--ink-navy); }
+  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--border); background: var(--paper-raised); color: var(--slate);
+    padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s ease;
+  }
+  .chip:hover { border-color: var(--teal); color: var(--teal-dark); }
+  .chip.is-active { background: var(--ink-navy); border-color: var(--ink-navy); color: #fff; }
+  .toolbar-spacer { flex: 1; }
+  .result-count { font-size: 12px; color: var(--slate); font-family: var(--font-mono); }
+
+  .btn-export {
+    display: inline-flex; align-items: center; gap: 8px; background: var(--ink-navy); color: #fff;
+    border: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: background .15s ease, transform .15s ease;
+  }
+  .btn-export:hover { background: var(--teal-dark); }
+  .btn-export:active { transform: scale(.97); }
+  .btn-add { background: var(--teal); }
+  .btn-add:hover { background: var(--teal-dark); }
+
+  .editable {
+    cursor: text; border-radius: 5px; padding: 1px 4px; margin: -1px -4px;
+    transition: background .15s ease; border-bottom: 1px dashed transparent;
+  }
+  .editable:hover { background: #f0eee6; border-bottom-color: var(--slate-light); }
+  .editable:focus { outline: 2px solid var(--teal); background: #fff; border-bottom-color: transparent; }
+
+  /* ---------- Modal: adicionar perfil ---------- */
+  .add-modal-overlay {
+    position: fixed; inset: 0; background: rgba(26,37,64,.5); display: none;
+    align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .add-modal-overlay.is-open { display: flex; }
+  .add-modal {
+    background: var(--paper-raised); border-radius: 18px; width: 100%; max-width: 480px;
+    max-height: 88vh; overflow-y: auto; box-shadow: var(--shadow-md);
+  }
+  .add-modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 22px; border-bottom: 1px solid var(--border); }
+  .add-modal-header h2 { font-family: var(--font-display); font-size: 17px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .modal-close-x { border: none; background: #f2efe7; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; color: var(--slate); }
+  .modal-close-x:hover { background: var(--danger-soft); color: var(--danger); }
+
+  .add-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px 22px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field--full { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; color: var(--slate); font-weight: 600; }
+  .field input, .field select {
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 13.5px;
+    color: var(--ink-navy); background: var(--paper);
+  }
+  .field input:focus, .field select:focus { outline: 2px solid var(--teal); background: #fff; }
+
+  .add-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--border); }
+  .btn-cancel { background: #f2efe7; color: var(--slate); border: none; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-cancel:hover { background: #e9e5d9; }
+
+  /* ---------- Cards grid ---------- */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+
+  .t-card {
+    background: var(--paper-raised); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; box-shadow: var(--shadow-sm); transition: transform .18s ease, box-shadow .18s ease;
+    animation: fadeUp .35s ease;
+  }
+  .t-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+  .t-card-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--ink-navy); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 14px; flex-shrink: 0;
+  }
+  .t-card-name { min-width: 0; }
+  .t-card-name strong { font-size: 14.5px; display: block; line-height: 1.25; }
+  .t-card-name span { font-size: 11.5px; color: var(--slate-light); font-family: var(--font-mono); }
+
+  .card-top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .region-tag {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+    padding: 4px 9px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-dark); white-space: nowrap;
+  }
+
+  .icon-btn-delete {
+    width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--border); background: #fff;
+    color: var(--slate-light); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; transition: all .15s ease; flex-shrink: 0;
+  }
+  .icon-btn-delete:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+
+  /* Rota visual origem -> atual (elemento de assinatura) */
+  .route {
+    display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; position: relative;
+  }
+  .route-point { flex-shrink: 0; text-align: center; width: 84px; }
+  .route-dot { width: 12px; height: 12px; border-radius: 50%; margin: 0 auto 6px; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--border); }
+  .route-point.is-origin .route-dot { background: var(--slate-light); }
+  .route-point.is-current .route-dot { box-shadow: 0 0 0 2px var(--status-color, var(--teal)); }
+  .route-point.is-current .route-dot { background: var(--status-color, var(--teal)); animation: pulse 2s infinite; }
+  .route-label { font-size: 11px; font-weight: 600; line-height: 1.25; word-break: break-word; }
+  .route-caption { font-size: 9.5px; color: var(--slate-light); text-transform: uppercase; letter-spacing: .03em; margin-top: 2px; display: block; }
+  .route-line { flex: 1; height: 2px; background: linear-gradient(90deg, var(--border), var(--status-color, var(--teal))); position: relative; top: -14px; }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 2px var(--status-color, var(--teal)); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--status-color, var(--teal)) 25%, transparent); }
+    100% { box-shadow: 0 0 0 2px var(--status-color, var(--teal)); }
+  }
+
+  .status-select {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;
+    padding: 6px 10px; border-radius: 999px; margin-bottom: 10px; border: none; cursor: pointer;
+    background: var(--status-bg, var(--teal-soft)); color: var(--status-color, var(--teal-dark));
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'><path d='M1 3l4 4 4-4' stroke='%230b6c6e' stroke-width='1.5' fill='none'/></svg>");
+    background-repeat: no-repeat; background-position: right 8px center; padding-right: 26px;
+  }
+  .status-select:focus { outline: 2px solid var(--status-color, var(--teal)); }
+
+  .t-card-meta { font-size: 12.5px; color: var(--slate); line-height: 1.6; }
+  .t-card-meta i { width: 14px; color: var(--slate-light); margin-right: 4px; }
+
+  .t-card-note {
+    margin: 10px 0 0; font-size: 12px; color: var(--ink-navy-soft); background: var(--paper);
+    border-left: 3px solid var(--status-color, var(--teal)); padding: 8px 10px; border-radius: 0 8px 8px 0; line-height: 1.5;
+    min-height: 16px; cursor: text; transition: background .15s ease;
+  }
+  .t-card-note:hover { background: #f0eee6; }
+  .t-card-note:focus { outline: 2px solid var(--teal); background: #fff; }
+  .t-card-note:empty:before { content: attr(data-placeholder); color: var(--slate-light); font-style: italic; }
+
+  .empty-msg { text-align: center; padding: 60px 20px; color: var(--slate-light); grid-column: 1 / -1; }
+  .empty-msg i { font-size: 30px; margin-bottom: 12px; display: block; }
+
+  .toast-box {
+    position: fixed; bottom: 22px; right: 22px; background: var(--ink-navy); color: #fff;
+    padding: 12px 18px; border-radius: 10px; font-size: 13px; display: flex; align-items: center; gap: 10px;
+    box-shadow: var(--shadow-md); z-index: 50; animation: fadeUp .25s ease;
+  }
+  .toast-box i { color: var(--teal); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 980px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); margin-top: 0; }
+    .charts-row { grid-template-columns: 1fr; }
+    .hero { padding-bottom: 24px; }
+  }
+  @media (max-width: 560px) {
+    main { padding: 20px 16px 48px; }
+    .hero { padding: 28px 16px 24px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-title">
+      <div class="hero-mark"><i class="fa-solid fa-route"></i></div>
+      <div>
+        <h1>Painel Visual de Trainees</h1>
+        <p>Acompanhamento de origem e destino dos gerentes trainees · clique nos campos dos cards para editar</p>
+      </div>
+    </div>
+    <div class="hero-updated">
+      Referência dos dados<br>
+      <strong id="refDate">Junho</strong>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <section class="charts-row">
+    <div class="panel">
+      <h3><i class="fa-solid fa-map"></i> Trainees por região</h3>
+      <div class="chart-wrap"><canvas id="chartRegiao"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3><i class="fa-solid fa-chart-pie"></i> Situação atual</h3>
+      <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="searchInput" placeholder="Pesquisar por nome ou filial...">
+    </div>
+    <div class="chip-row" id="chipRow"></div>
+    <div class="toolbar-spacer"></div>
+    <span class="result-count" id="resultCount"></span>
+    <button class="btn-export btn-add" id="btnAddProfile"><i class="fa-solid fa-user-plus"></i> Adicionar perfil</button>
+    <button class="btn-export" id="btnExport"><i class="fa-solid fa-file-export"></i> Exportar para Excel</button>
+  </section>
+
+  <section class="cards-grid" id="cardsGrid"></section>
+</main>
+
+<!-- ===== Modal simples para adicionar um novo perfil ===== -->
+<div class="add-modal-overlay" id="addModalOverlay">
+  <div class="add-modal">
+    <div class="add-modal-header">
+      <h2><i class="fa-solid fa-user-plus"></i> Novo trainee</h2>
+      <button type="button" class="modal-close-x" id="addModalClose"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="addForm">
+      <div class="add-form-grid">
+        <div class="field field--full">
+          <label>Nome completo</label>
+          <input type="text" name="addNome" id="addNome" required>
+        </div>
+        <div class="field">
+          <label>Matrícula</label>
+          <input type="text" name="addMatricula">
+        </div>
+        <div class="field">
+          <label>Cargo</label>
+          <input type="text" name="addCargo">
+        </div>
+        <div class="field">
+          <label>Região</label>
+          <input type="text" name="addRegiao">
+        </div>
+        <div class="field">
+          <label>Telefone</label>
+          <input type="text" name="addTelefone">
+        </div>
+        <div class="field">
+          <label>Filial de origem</label>
+          <input type="text" name="addOrigem">
+        </div>
+        <div class="field">
+          <label>Filial atual / destino</label>
+          <input type="text" name="addAtual">
+        </div>
+        <div class="field">
+          <label>Treinamento presencial</label>
+          <select name="addTreinamento">
+            <option value="SIM">SIM</option>
+            <option value="NÃO">NÃO</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Situação</label>
+          <select name="addStatus">
+            <option value="estavel">Alocado(a) na filial</option>
+            <option value="banco">No banco de talentos</option>
+            <option value="transicao">Em transição / seleção</option>
+            <option value="saida">Saiu do programa</option>
+          </select>
+        </div>
+      </div>
+      <div class="add-modal-footer">
+        <button type="button" class="btn-cancel" id="addModalCancel">Cancelar</button>
+        <button type="submit" class="btn-export"><i class="fa-solid fa-check"></i> Adicionar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+/* =======================================================================
+   DADOS — extraídos da planilha "Origem e destino para Junho"
+   ======================================================================= */
+const DEFAULT_DATA = [
+  {"id": 1, "codigo": 268, "regiao": "CG", "origem": "Contorno Leste", "destinoBanco": "Banco disponível", "situacao": "Dando apoio", "atual": "Novo Mundo", "matricula": 23535, "nome": "Sabrina de Jesus Cordeiro", "cargo": "Vendedora", "telefone": "42 98871-8998", "treinamento": "SIM", "substituicao": ""},
+  {"id": 2, "codigo": 214, "regiao": "CG", "origem": "Tozetto III", "destinoBanco": "Banco disponível", "situacao": "Cobrir férias mês que vem, sem filial definida", "atual": "Novo Mundo", "matricula": 22576, "nome": "Ketlin Cristina Pereira", "cargo": "Coordenadora comercial", "telefone": "42 99845-7152", "treinamento": "NÃO", "substituicao": ""},
+  {"id": 3, "codigo": 48, "regiao": "Ctba 1", "origem": "Guaratuba", "destinoBanco": "Banco disponível", "situacao": "Cobrindo férias", "atual": "Guaratuba", "matricula": 21444, "nome": "Dheymerson Paulo Hattenhauer", "cargo": "Vendedor", "telefone": "41 99558-5946", "treinamento": "SIM", "substituicao": "Buscando perfis"},
+  {"id": 4, "codigo": 153, "regiao": "Norte 1", "origem": "Londrina", "destinoBanco": "Banco disponível", "situacao": "Interina", "atual": "Maringá II", "matricula": 20913, "nome": "Gabriela de Oliveira Palin", "cargo": "Assistente de Loja", "telefone": "18 99692-3757", "treinamento": "SIM", "substituicao": "Analisando perfis"},
+  {"id": 5, "codigo": 224, "regiao": "Norte 1", "origem": "Ibiporã", "destinoBanco": "Banco disponível", "situacao": "Férias do Marcos na mesma filial - Ibiporã", "atual": "Ibiporã", "matricula": 20565, "nome": "Adriana Garcia Willy", "cargo": "Vendedor", "telefone": "43 98486-1640", "treinamento": "SIM", "substituicao": "Analisando perfis"},
+  {"id": 6, "codigo": 6, "regiao": "Norte 1", "origem": "Sto Antônio da Platina", "destinoBanco": "Banco disponível", "situacao": "Cobrindo até contratação", "atual": "Ventania", "matricula": 20970, "nome": "Reginaldo Izaias", "cargo": "Vendedor", "telefone": "43 98453-3916", "treinamento": "SIM", "substituicao": "Redução de quadro"},
+  {"id": 7, "codigo": 138, "regiao": "Norte 1", "origem": "Rolândia", "destinoBanco": "Banco disponível", "situacao": "Apucarana", "atual": "Apucarana", "matricula": 24216, "nome": "Janaina Maria de Lima", "cargo": "Vendedora", "telefone": "18 99815-4454", "treinamento": "SIM", "substituicao": "Em contratação"},
+  {"id": 8, "codigo": 102, "regiao": "SC", "origem": "Garuva", "destinoBanco": "Banco disponível", "situacao": "Interina", "atual": "Garuva", "matricula": 24970, "nome": "Sonara Borges Mendes", "cargo": "Assistente de loja", "telefone": "47 99241-2540", "treinamento": "NÃO", "substituicao": "Em contratação"},
+  {"id": 9, "codigo": 265, "regiao": "Sudoeste", "origem": "Itapejara D'Oeste", "destinoBanco": "Banco disponível", "situacao": "Guaraniaçu", "atual": "Desistiu", "matricula": 25215, "nome": "Kairo Michel Peffan", "cargo": "Vendedor", "telefone": "46 99908-9922", "treinamento": "SIM", "substituicao": ""},
+  {"id": 10, "codigo": 54, "regiao": "CG", "origem": "Ortigueira", "destinoBanco": "Ortigueira", "situacao": "Interina", "atual": "Ortigueira", "matricula": 14765, "nome": "Elizabete Ferreira de Proença", "cargo": "Vendedor(a)", "telefone": "42 99952-7399", "treinamento": "SIM", "substituicao": ""},
+  {"id": 11, "codigo": 210, "regiao": "Ctba 2", "origem": "Colombo", "destinoBanco": "Colombo", "situacao": "Interina", "atual": "Colombo", "matricula": 22998, "nome": "Flayane Azevedo de Andrade", "cargo": "Vendedora", "telefone": "41 99694-6501", "treinamento": "SIM", "substituicao": "Substituído(a)"},
+  {"id": 12, "codigo": 106, "regiao": "Ctba 2", "origem": "CIC", "destinoBanco": "Hauer", "situacao": "Interina", "atual": "Hauer", "matricula": 21758, "nome": "Lunia G. Cesar", "cargo": "Vendedora", "telefone": "41 99619-6311", "treinamento": "SIM", "substituicao": "Substituído(a)"},
+  {"id": 13, "codigo": 114, "regiao": "Ctba 2", "origem": "Quitandinha", "destinoBanco": "Quitandinha", "situacao": "Interina", "atual": "Quitandinha", "matricula": 25464, "nome": "Ednilson de Assis", "cargo": "Vendedor", "telefone": "41 99964-4248", "treinamento": "SIM", "substituicao": "Substituído(a)"},
+  {"id": 14, "codigo": 23, "regiao": "Norte 2", "origem": "Assis Chateaubriand", "destinoBanco": "Assis Chateaubriand", "situacao": "Interina", "atual": "Assis Chateaubriand", "matricula": 11320, "nome": "Jessica Nunes dos Santos", "cargo": "Caixa", "telefone": "44 99820-9486", "treinamento": "SIM", "substituicao": "Em andamento"},
+  {"id": 15, "codigo": 236, "regiao": "Norte 2", "origem": "Mandaguaçu", "destinoBanco": "Mandaguaçu", "situacao": "Interina", "atual": "Mandaguaçu", "matricula": 21607, "nome": "Jessica Alessandra Julião de Souza", "cargo": "Vendedor(a)", "telefone": "44 99117-0016", "treinamento": "SIM", "substituicao": "Em andamento"},
+  {"id": 16, "codigo": 97, "regiao": "CG", "origem": "Sengés", "destinoBanco": "Sengés", "situacao": "Interina", "atual": "Interina", "matricula": 21175, "nome": "Janine Moreira Vilarino", "cargo": "Vendedor(a)", "telefone": "43 99643-6297", "treinamento": "SIM", "substituicao": ""},
+  {"id": 17, "codigo": 127, "regiao": "SC", "origem": "Navegantes", "destinoBanco": "Banco disponível", "situacao": "Continuar como vendedor", "atual": "Banco disponível", "matricula": 25189, "nome": "João Marcos Vicente dos Anjos", "cargo": "Vendedor", "telefone": "47 99623-4254", "treinamento": "NÃO", "substituicao": "Saiu do projeto, mas estamos à procura"},
+  {"id": 18, "codigo": 174, "regiao": "SC", "origem": "Brusque", "destinoBanco": "Gaspar", "situacao": "Gaspar", "atual": "Interino", "matricula": 24946, "nome": "Jonata Nael Pereira Ramos", "cargo": "Vendedor", "telefone": "47 99185-4649", "treinamento": "NÃO", "substituicao": "Selecionando perfis"},
+  {"id": 19, "codigo": 44, "regiao": "Sul", "origem": "Imbituva", "destinoBanco": "Imbituva", "situacao": "Interina", "atual": "Imbituva", "matricula": 24792, "nome": "Mariele Aparecida Fernandes", "cargo": "Assistente de loja", "telefone": "42 99868-6558", "treinamento": "SIM", "substituicao": ""},
+  {"id": 20, "codigo": 179, "regiao": "Sul", "origem": "Palmital", "destinoBanco": "Palmital", "situacao": "Interina", "atual": "Palmital", "matricula": 17269, "nome": "Adriane Aparecida Bueno", "cargo": "Assistente de Loja", "telefone": "42 99956-7553", "treinamento": "SIM", "substituicao": ""},
+  {"id": 21, "codigo": 125, "regiao": "SC", "origem": "Costa e Silva", "destinoBanco": "Costa e Silva", "situacao": "Costa e Silva", "atual": "Costa e Silva", "matricula": 24240, "nome": "Léia S. de Freitas Yarenhuk", "cargo": "—", "telefone": "47 98913-5581", "treinamento": "SIM", "substituicao": "Substituído(a)"}
+];
+
+/* =======================================================================
+   PERSISTÊNCIA LOCAL — guarda a lista inteira (edições, exclusões e novos
+   perfis) para que tudo continue lá mesmo depois de fechar o navegador.
+   ======================================================================= */
+const STORAGE_KEY = 'painelTraineesData_v2';
+let nextId = DEFAULT_DATA.length + 1;
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (e) { /* ignora se não for possível ler */ }
+  return JSON.parse(JSON.stringify(DEFAULT_DATA)); // cópia independente dos dados originais
+}
+
+let records = loadRecords();
+nextId = records.reduce((max, r) => Math.max(max, r.id), 0) + 1;
+
+function persist() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) { /* ignora se o navegador bloquear armazenamento local */ }
+}
+
+/* =======================================================================
+   STATUS — lista única usada tanto pela classificação automática quanto
+   pela opção manual de alterar a situação de cada trainee.
+   ======================================================================= */
+const STATUS_OPTIONS = [
+  { key: 'estavel', label: 'Alocado(a) na filial', color: '#3e8e5a', bg: '#e3f3e8' },
+  { key: 'banco', label: 'No banco de talentos', color: '#0b6c6e', bg: '#dcf0f0' },
+  { key: 'transicao', label: 'Em transição / seleção', color: '#c9871f', bg: '#fbead0' },
+  { key: 'saida', label: 'Saiu do programa', color: '#c0453f', bg: '#fbe7e6' }
+];
+
+function statusByKey(key) {
+  return STATUS_OPTIONS.find(s => s.key === key) || STATUS_OPTIONS[0];
+}
+
+function autoDetectStatusKey(t) {
+  const atual = (t.atual || '').toLowerCase();
+  const sub = (t.substituicao || '').toLowerCase();
+  if (atual.includes('desist')) return 'saida';
+  if (atual.includes('banco dispon')) return 'banco';
+  if (sub.includes('contrata') || sub.includes('seleciona') || sub.includes('analisando') || sub.includes('buscando') || sub.includes('procura')) return 'transicao';
+  return 'estavel';
+}
+
+function classify(t) {
+  const key = t.statusOverride || autoDetectStatusKey(t);
+  return statusByKey(key);
+}
+
+function initials(name) {
+  const p = (name || '').split(' ').filter(Boolean);
+  if (!p.length) return '?';
+  return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase();
+}
+
+function escapeHtml(s) {
+  return (s || '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* =======================================================================
+   ESTADO DE FILTRO
+   ======================================================================= */
+const state = { search: '', statusFilter: '' };
+
+/* =======================================================================
+   KPIs
+   ======================================================================= */
+function renderKpis() {
+  const total = records.length;
+  const filiais = new Set(records.map(t => t.atual).filter(Boolean)).size;
+  const noBanco = records.filter(t => classify(t).key === 'banco').length;
+  const saidas = records.filter(t => classify(t).key === 'saida').length;
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-icon--a"><i class="fa-solid fa-user-group"></i></div>
+      <div><span class="kpi-value">${total}</span><span class="kpi-label">Total de trainees</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-icon--b"><i class="fa-solid fa-store"></i></div>
+      <div><span class="kpi-value">${filiais}</span><span class="kpi-label">Filiais atendidas hoje</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-icon--c"><i class="fa-solid fa-people-arrows"></i></div>
+      <div><span class="kpi-value">${noBanco}</span><span class="kpi-label">No banco de talentos</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon kpi-icon--d"><i class="fa-solid fa-person-circle-xmark"></i></div>
+      <div><span class="kpi-value">${saidas}</span><span class="kpi-label">Saídas do programa</span></div>
+    </div>
+  `;
+}
+
+/* =======================================================================
+   GRÁFICOS
+   ======================================================================= */
+function renderCharts() {
+  const regiaoCount = {};
+  records.forEach(t => { const r = t.regiao || 'Não informado'; regiaoCount[r] = (regiaoCount[r] || 0) + 1; });
+  const regiaoEntries = Object.entries(regiaoCount).sort((a, b) => b[1] - a[1]);
+
+  chartRegiaoInstance = new Chart(document.getElementById('chartRegiao'), {
+    type: 'bar',
+    data: {
+      labels: regiaoEntries.map(e => e[0]),
+      datasets: [{ data: regiaoEntries.map(e => e[1]), backgroundColor: '#0f8b8d', borderRadius: 6, maxBarThickness: 30 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10.5 } } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#efece3' } }
+      }
+    }
+  });
+
+  const statusCount = {};
+  records.forEach(t => { const s = classify(t).label; statusCount[s] = (statusCount[s] || 0) + 1; });
+  const statusEntries = Object.entries(statusCount);
+  const statusColors = {};
+  STATUS_OPTIONS.forEach(s => { statusColors[s.label] = s.color; });
+
+  chartStatusInstance = new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut',
+    data: {
+      labels: statusEntries.map(e => e[0]),
+      datasets: [{ data: statusEntries.map(e => e[1]), backgroundColor: statusEntries.map(e => statusColors[e[0]] || '#94a3b8'), borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10.5 }, padding: 10 } } }
+    }
+  });
+}
+
+/* =======================================================================
+   FILTROS (chips de status)
+   ======================================================================= */
+function renderChips() {
+  const options = [
+    { key: '', label: 'Todos' },
+    { key: 'estavel', label: 'Alocados' },
+    { key: 'banco', label: 'Banco de talentos' },
+    { key: 'transicao', label: 'Em transição' },
+    { key: 'saida', label: 'Saídas' }
+  ];
+  document.getElementById('chipRow').innerHTML = options.map(o => `
+    <button class="chip ${state.statusFilter === o.key ? 'is-active' : ''}" data-key="${o.key}">${o.label}</button>
+  `).join('');
+
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      state.statusFilter = chip.dataset.key;
+      renderChips();
+      renderCards();
+    });
+  });
+}
+
+/* =======================================================================
+   CARDS
+   ======================================================================= */
+function renderCards() {
+  const term = state.search.trim().toLowerCase();
+  const list = records.filter(t => {
+    const matchesSearch = !term || (t.nome || '').toLowerCase().includes(term) || (t.atual || '').toLowerCase().includes(term) || (t.origem || '').toLowerCase().includes(term);
+    const matchesStatus = !state.statusFilter || classify(t).key === state.statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  document.getElementById('resultCount').textContent = `${list.length} de ${records.length} trainees`;
+
+  const grid = document.getElementById('cardsGrid');
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-msg"><i class="fa-solid fa-inbox"></i>Nenhum trainee encontrado com esse filtro.</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(t => {
+    const status = classify(t);
+    const noteValue = t.situacao || t.substituicao || '';
+    const statusOptionsHtml = STATUS_OPTIONS.map(s => `<option value="${s.key}" ${s.key === status.key ? 'selected' : ''}>${s.label}</option>`).join('');
+    return `
+      <article class="t-card" style="--status-color:${status.color}; --status-bg:${status.bg}">
+        <div class="t-card-top">
+          <div class="avatar">${initials(t.nome)}</div>
+          <div class="t-card-name">
+            <strong>${escapeHtml(t.nome)}</strong>
+            <span>
+              <span class="editable" contenteditable="true" data-id="${t.id}" data-field="cargo" spellcheck="false">${escapeHtml(t.cargo)}</span>
+              · mat. ${escapeHtml(t.matricula)}
+            </span>
+          </div>
+          <div class="card-top-actions">
+            <span class="region-tag editable" contenteditable="true" data-id="${t.id}" data-field="regiao" spellcheck="false">${escapeHtml(t.regiao)}</span>
+            <button class="icon-btn-delete" data-action="delete" data-id="${t.id}" title="Excluir trainee"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+
+        <select class="status-select" data-id="${t.id}" style="--status-color:${status.color}; --status-bg:${status.bg}">
+          ${statusOptionsHtml}
+        </select>
+
+        <div class="route">
+          <div class="route-point is-origin">
+            <div class="route-dot"></div>
+            <div class="route-label editable" contenteditable="true" data-id="${t.id}" data-field="origem" spellcheck="false">${escapeHtml(t.origem)}</div>
+            <span class="route-caption">Origem</span>
+          </div>
+          <div class="route-line"></div>
+          <div class="route-point is-current">
+            <div class="route-dot"></div>
+            <div class="route-label editable" contenteditable="true" data-id="${t.id}" data-field="atual" spellcheck="false">${escapeHtml(t.atual)}</div>
+            <span class="route-caption">Destino / atual</span>
+          </div>
+        </div>
+
+        <div class="t-card-meta">
+          <div><i class="fa-solid fa-phone"></i>${escapeHtml(t.telefone)}</div>
+          <div><i class="fa-solid fa-chalkboard-user"></i>Treinamento presencial: ${escapeHtml(t.treinamento) || 'não informado'}</div>
+        </div>
+
+        <div class="t-card-note editable editable-note" contenteditable="true" data-id="${t.id}" data-field="situacao" data-placeholder="Adicionar observação..." spellcheck="false">${escapeHtml(noteValue)}</div>
+      </article>
+    `;
+  }).join('');
+}
+
+/* =======================================================================
+   BUSCA
+   ======================================================================= */
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  state.search = e.target.value;
+  renderCards();
+});
+
+/* =======================================================================
+   EDIÇÃO INLINE NOS CARDS (origem, destino/atual, cargo, região)
+   ======================================================================= */
+document.getElementById('cardsGrid').addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains('editable')) return;
+
+  const id = Number(el.dataset.id);
+  const field = el.dataset.field;
+  const trainee = records.find(t => t.id === id);
+  if (!trainee) return;
+
+  const newVal = el.textContent.trim();
+  if (trainee[field] === newVal) return;
+
+  trainee[field] = newVal;
+  persist();
+  renderKpis();
+  renderCards();
+  refreshCharts();
+  showToast('Alteração salva.');
+});
+
+// Alterar manualmente a situação do trainee (ex: "Alocado(a) na filial")
+document.getElementById('cardsGrid').addEventListener('change', (e) => {
+  if (!e.target.classList.contains('status-select')) return;
+  const id = Number(e.target.dataset.id);
+  const trainee = records.find(t => t.id === id);
+  if (!trainee) return;
+
+  trainee.statusOverride = e.target.value;
+  persist();
+  renderKpis();
+  renderCards();
+  refreshCharts();
+  showToast('Situação atualizada.');
+});
+
+// Excluir trainee
+document.getElementById('cardsGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action="delete"]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const trainee = records.find(t => t.id === id);
+  if (!trainee) return;
+
+  const ok = confirm(`Excluir o trainee "${trainee.nome || 'sem nome'}"? Essa ação não pode ser desfeita.`);
+  if (!ok) return;
+
+  records = records.filter(t => t.id !== id);
+  persist();
+  renderKpis();
+  renderCards();
+  refreshCharts();
+  showToast('Trainee excluído.');
+});
+
+// Enter confirma a edição em vez de quebrar linha
+document.getElementById('cardsGrid').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('editable')) {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+
+function showToast(message) {
+  const box = document.createElement('div');
+  box.className = 'toast-box';
+  box.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>${message}</span>`;
+  document.getElementById('toastContainer').appendChild(box);
+  setTimeout(() => box.remove(), 2200);
+}
+
+/* Os gráficos precisam ser recriados (Chart.js não atualiza sozinho os dados agrupados) */
+let chartRegiaoInstance = null;
+let chartStatusInstance = null;
+
+function refreshCharts() {
+  if (chartRegiaoInstance) chartRegiaoInstance.destroy();
+  if (chartStatusInstance) chartStatusInstance.destroy();
+  renderCharts();
+}
+
+/* =======================================================================
+   ADICIONAR NOVO PERFIL
+   ======================================================================= */
+document.getElementById('btnAddProfile').addEventListener('click', () => {
+  document.getElementById('addModalOverlay').classList.add('is-open');
+  document.getElementById('addForm').reset();
+  document.getElementById('addNome').focus();
+});
+
+function closeAddModal() {
+  document.getElementById('addModalOverlay').classList.remove('is-open');
+}
+
+document.getElementById('addModalClose').addEventListener('click', closeAddModal);
+document.getElementById('addModalCancel').addEventListener('click', closeAddModal);
+document.getElementById('addModalOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'addModalOverlay') closeAddModal();
+});
+
+document.getElementById('addForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+
+  const novo = {
+    id: nextId++,
+    codigo: '',
+    nome: f.addNome.value.trim(),
+    matricula: f.addMatricula.value.trim(),
+    cargo: f.addCargo.value.trim(),
+    regiao: f.addRegiao.value.trim(),
+    origem: f.addOrigem.value.trim(),
+    atual: f.addAtual.value.trim() || 'Não informado',
+    telefone: f.addTelefone.value.trim(),
+    treinamento: f.addTreinamento.value,
+    situacao: '',
+    destinoBanco: '',
+    substituicao: '',
+    statusOverride: f.addStatus.value
+  };
+
+  if (!novo.nome) { showToast('Informe ao menos o nome do trainee.'); return; }
+
+  records.push(novo);
+  persist();
+  renderKpis();
+  renderCards();
+  refreshCharts();
+  closeAddModal();
+  showToast('Novo perfil adicionado.');
+});
+
+/* =======================================================================
+   EXPORTAÇÃO PARA EXCEL
+   ======================================================================= */
+document.getElementById('btnExport').addEventListener('click', () => {
+  const rows = records.map(t => ({
+    'Código': t.codigo,
+    'Região': t.regiao,
+    'Filial de origem': t.origem,
+    'Filial atual / destino': t.atual,
+    'Situação (planilha original)': t.situacao,
+    'Status': classify(t).label,
+    'Matrícula': t.matricula,
+    'Nome completo': t.nome,
+    'Cargo': t.cargo,
+    'Telefone': t.telefone,
+    'Treinamento presencial': t.treinamento,
+    'Substituição': t.substituicao
+  }));
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'Trainees');
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `trainees_atualizado_${stamp}.xlsx`);
+  showToast('Planilha exportada com sucesso.');
+});
+
+/* =======================================================================
+   INICIALIZAÇÃO
+   ======================================================================= */
+renderKpis();
+renderCharts();
+renderChips();
+renderCards();
+</script>
+</body>
+</html>
